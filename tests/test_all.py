@@ -178,6 +178,8 @@ def test_outside_text_stays_on_one_line():
 
 def test_traffic_answers():
     error, text = call("traffic", minutes=30)
+    if error and "Windows Server has no such counter" in text:
+        pytest.skip("Windows Server does not count traffic per program")
     assert not error, text
     assert "received" in json.loads(text)["programs"][0], text
 

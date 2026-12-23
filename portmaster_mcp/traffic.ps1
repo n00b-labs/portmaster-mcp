@@ -14,7 +14,12 @@ $states = New-Object Windows.Networking.Connectivity.NetworkUsageStates
 $start = [DateTimeOffset]::FromUnixTimeSeconds($From)
 $end = [DateTimeOffset]::FromUnixTimeSeconds($To)
 $rows = foreach ($profile in [Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles()) {
-    $task = $asTask.MakeGenericMethod($type).Invoke($null, @($profile.GetAttributedNetworkUsageAsync($start, $end, $states)))
+    try { $usage = $profile.GetAttributedNetworkUsageAsync($start, $end, $states) }
+    catch {
+        if ($_.Exception.GetBaseException() -is [NotImplementedException]) { exit 3 }  # Windows Server
+        throw
+    }
+    $task = $asTask.MakeGenericMethod($type).Invoke($null, @($usage))
     if (-not $task.Wait(20000)) { throw 'Windows did not answer in 20 seconds' }
     foreach ($x in $task.Result) {
         if ($x.BytesSent -or $x.BytesReceived) {

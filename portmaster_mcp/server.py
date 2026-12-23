@@ -308,6 +308,8 @@ def traffic(program: str = "", minutes: int = 10, since: str = "", until: str = 
         )
     except subprocess.TimeoutExpired:
         raise PortmasterError("Windows did not give the numbers in 90 seconds.", "try once more with a shorter period.") from None
+    if done.returncode == 3:
+        raise PortmasterError("This Windows does not count traffic per program: Windows Server has no such counter.", "use programs and connections; they do not need it.")
     if done.returncode:
         raise PortmasterError(f"Windows did not give the numbers: {api.clean(done.stderr.decode(errors='replace'))}", "try once more with a shorter period.")
     totals: dict[str, list[int]] = defaultdict(lambda: [0, 0])
