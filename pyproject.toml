@@ -1,0 +1,22 @@
+[project]
+name = "portmaster-mcp"
+version = "0.1.0"
+description = "Read-only MCP server for the Portmaster firewall: which program connects where, now and in the past"
+readme = "README.md"
+license = "LicenseRef-MIT-with-OpenAI-Anthropic-Rider"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["mcp>=1.26,<2"]
+
+[project.scripts]
+portmaster-mcp = "portmaster_mcp.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["portmaster_mcp"]

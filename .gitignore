@@ -1,0 +1,24 @@
+.venv/
+__pycache__/
+.pytest_cache/
+dist/
+
+# what the server keeps in %APPDATA%, should a copy ever land here
+api-key
+history.db*
+recorder.lock
+
+# local tools of the people working here, never published
+.claude/
+CLAUDE.local.md
+.cocoindex_code/
+.cbmignore
+.codebase-memory/
+.opencode/
+.vscode/
+.idea/
+.mcp.json
+.env
+.env.*
+!.env.example
+*.log
