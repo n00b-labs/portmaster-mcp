@@ -178,7 +178,8 @@ def test_outside_text_stays_on_one_line():
 
 def test_traffic_answers():
     error, text = call("traffic", minutes=30)
-    assert not error and "received" in json.loads(text)["programs"][0]
+    assert not error, text
+    assert "received" in json.loads(text)["programs"][0], text
 
 
 @pytest.mark.parametrize("tool,arguments,hint", [
