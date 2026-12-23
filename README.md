@@ -32,14 +32,14 @@
 
 ## Installation
 
-You need Windows, [Portmaster](https://safing.io/) and [uv](https://docs.astral.sh/uv/). In a clone of this repository, in PowerShell:
+You need Windows, [Portmaster](https://safing.io/), [uv](https://docs.astral.sh/uv/) and [Git](https://git-scm.com/). In PowerShell:
 
 ```powershell
-uv tool install .
+uv tool install git+https://github.com/n00b-labs/portmaster-mcp
 portmaster-mcp key
 ```
 
-This installs the `portmaster-mcp` command for your user, makes a key and copies its line to the clipboard. If the command is not found, run `uv tool update-shell` and open a new window. The clone is not needed after the installation.
+This installs the `portmaster-mcp` command for your user, makes a key and copies its line to the clipboard. If the command is not found, run `uv tool update-shell` and open a new window.
 
 In Portmaster open **Global Settings → Core → Development → API Keys** (the simple interface hides it: type `API` into the search there). Press **Add**, paste, save with ✓. Leave Development Mode off: it lets every program control Portmaster.
 
