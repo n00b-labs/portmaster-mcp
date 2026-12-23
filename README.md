@@ -5,6 +5,12 @@
 <h1 align="center">portmaster-mcp</h1>
 
 <p align="center">
+  <a href="https://github.com/n00b-labs/portmaster-mcp/actions/workflows/tests.yml"><img src="https://github.com/n00b-labs/portmaster-mcp/actions/workflows/tests.yml/badge.svg?branch=main" alt="tests"></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11 or newer">
+  <img src="https://img.shields.io/badge/platform-Windows-blue" alt="Windows">
+</p>
+
+<p align="center">
   Ask your AI agent which program on your computer connects where.<br>
   A read-only MCP server for the <a href="https://github.com/safing/portmaster">Portmaster</a> firewall on Windows.
 </p>
