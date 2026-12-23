@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from mcp.shared.memory import create_connected_server_and_client_session as connect
 
-from portmaster_mcp import api, history, server
+from portmaster_mcp import __main__, api, history, server
 
 NOW = int(time.time())
 
@@ -67,6 +67,9 @@ def portmaster(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "FOLDER", tmp_path)
     monkeypatch.setattr(api, "KEY_FILE", tmp_path / "api-key")
     monkeypatch.setattr(history, "FILE", tmp_path / "history.db")
+    monkeypatch.setattr(history, "wanted", lambda: True)
+    monkeypatch.delenv(api.KEY_VARIABLE, raising=False)
+    monkeypatch.setattr(api, "user_variable", lambda: "")
     api.KEY_FILE.write_text("good")
     yield state
     web.shutdown()
@@ -176,6 +179,11 @@ def test_outside_text_stays_on_one_line():
     assert api.clean("a\nb\x1b[31m\u202e\u200bя") == "ab[31mя"
 
 
+def test_windows_programs_are_not_taken_from_the_current_folder():
+    for name in ("clip.exe", "WindowsPowerShell/v1.0/powershell.exe"):
+        assert (api.SYSTEM / name).is_absolute() and (api.SYSTEM / name).is_file()
+
+
 def test_traffic_answers():
     error, text = call("traffic", minutes=30)
     if error and "Windows Server has no such counter" in text:
@@ -211,9 +219,59 @@ def test_an_empty_answer_says_why(portmaster):
 
 def test_status_names_what_is_wrong(portmaster):
     status = json.loads(call("get_status")[1])
-    assert not status["ready"] and "autostart on" in status["problems"][0]
+    assert not status["ready"] and "history on" in status["problems"][0]
     with closing(history.connect()) as db:
         history.look(db, NOW)
     assert json.loads(call("get_status")[1])["ready"]
     api.KEY_FILE.unlink()
     assert "portmaster-mcp key" in json.loads(call("get_status")[1])["problems"][0]
+
+
+def test_without_a_history_nothing_is_written(portmaster, monkeypatch):
+    monkeypatch.setattr(history, "wanted", lambda: False)
+    portmaster["rows"] = [conn("a", r"\py\python.exe")]
+    status = json.loads(call("get_status")[1])
+    assert status["ready"] and "history on" in status["recorder"]
+    assert "python.exe" in call("connections")[1] and "python.exe" in call("programs", minutes=60)[1]
+    assert [p.name for p in history.FILE.parent.iterdir()] == ["api-key"]
+
+
+def test_the_key_can_come_from_a_variable(portmaster, monkeypatch):
+    api.KEY_FILE.unlink()
+    for value in ("good", "good?read=user"):
+        monkeypatch.setenv(api.KEY_VARIABLE, value)
+        api.check_key()
+    with pytest.raises(api.PortmasterError, match="this window only"):
+        __main__.history_on()
+    monkeypatch.delenv(api.KEY_VARIABLE)
+    with pytest.raises(api.PortmasterError, match="no API key"):
+        api.check_key()
+    monkeypatch.setattr(api, "user_variable", lambda: "good?read=user")
+    api.check_key()
+
+
+def test_a_key_is_not_saved_when_asked(portmaster, monkeypatch, capsys):
+    copied = []
+    monkeypatch.setattr(__main__.subprocess, "run", lambda *_, input, **__: copied.append(input.decode()))
+    api.KEY_FILE.unlink()
+    __main__.make_key(save=False)
+    assert copied[0].endswith("?read=user") and not api.KEY_FILE.exists()
+    assert copied[0].partition("?")[0] not in capsys.readouterr().out
+
+
+def test_the_recorder_stops_and_the_history_is_deleted(portmaster, monkeypatch):
+    on = [True]
+    monkeypatch.setattr(history, "wanted", lambda: on[0])
+    recorder = threading.Thread(target=history.record, args=(lambda: not on[0],))
+    recorder.start()
+    until = time.monotonic() + 10
+    while not (history.FILE.exists() and history.extent()[1]) and time.monotonic() < until:
+        time.sleep(0.1)
+    assert history.running()
+    with pytest.raises(api.PortmasterError, match="is on"):
+        __main__.history_delete()
+    on[0] = False
+    recorder.join(10)
+    assert not recorder.is_alive() and not history.running()
+    __main__.history_delete()
+    assert [p.name for p in history.FILE.parent.iterdir()] == ["api-key"]

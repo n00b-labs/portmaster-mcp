@@ -34,7 +34,7 @@ Periods: minutes (the last N), or since/until in local time, "2026-01-31 14:05" 
 
 Traps:
 - not_recorded lists the times nobody watched. No connections in such a time means unknown, not "nothing happened". Say so.
-- Portmaster remembers a closed connection for 10 minutes; everything older comes from the recorder's own history.
+- Portmaster remembers a closed connection for 10 minutes; everything older comes from the recorder's own history, if the person keeps one.
 - Browsers are hidden, because they show which sites the person visits. Set include_browsers only when the person \
 asks about the browser. The history never contains them.
 - Connections inside this computer (127.0.0.1) are left out: nothing leaves through them.
@@ -86,7 +86,7 @@ def tool(title: str):
 
 
 class Status(BaseModel):
-    ready: bool = Field(description="Portmaster answers, the key works, and the recorder is writing")
+    ready: bool = Field(description="Portmaster answers, the key works, and the recorder is writing, if the history is turned on")
     portmaster: str
     recorder: str
     history: str
@@ -230,12 +230,14 @@ def get_status() -> Status:
         problems.append(error.text())
     first, last, count = history.extent()
     writing = last is not None and time.time() - last <= history.GAP
-    if not writing:
+    wanted = history.wanted()
+    if wanted and not writing:
         problems.append("The recorder is not writing, so connections are lost 10 minutes after they close.\n"
-                        f"What to do: ask the person to run in PowerShell: {api.command('autostart on')}")
+                        f"What to do: ask the person to run in PowerShell: {api.command('history on')}")
     return Status(
         ready=not problems, portmaster=portmaster,
-        recorder="writing" if writing else "last wrote at " + show(last) if last else "has never written",
+        recorder="writing" if writing else
+        f"turned off by choice: only the last 10 minutes are known. To keep a history, the person can run in PowerShell: {api.command('history on')}" if not wanted else "last wrote at " + show(last) if last else "has never written",
         history=f"{count} connections since {show(first)}, kept for {history.KEEP_DAYS} days, without browsers" if first else "empty",
         problems=problems, next="fix the problems first, top to bottom" if problems else "programs shows who used the network",
     )
@@ -303,7 +305,7 @@ def traffic(program: str = "", minutes: int = 10, since: str = "", until: str = 
     script = str(Path(__file__).with_name("traffic.ps1"))
     try:
         done = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, str(start), str(end)],
+            [str(api.SYSTEM / "WindowsPowerShell" / "v1.0" / "powershell.exe"), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, str(start), str(end)],
             capture_output=True, timeout=90, stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
         )
     except subprocess.TimeoutExpired:

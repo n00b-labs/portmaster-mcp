@@ -20,7 +20,7 @@
 - Shows every program that used the network, and the sites it connected to.
 - Shows single connections: when, where to, and whether Portmaster blocked them and why.
 - Shows the megabytes each program sent and received, as counted by Windows.
-- Keeps its own history for 30 days. Without a paid account, Portmaster forgets a connection 10 minutes after it closes.
+- Keeps its own history for 30 days, if you turn it on. Without a paid account, Portmaster forgets a connection 10 minutes after it closes.
 - Tells the agent what to do when something is not set up: every error names the next step.
 
 | Tool | Answers |
@@ -45,12 +45,39 @@ In Portmaster open **Global Settings → Core → Development → API Keys** (th
 
 ![Portmaster's Global Settings: API typed into the search, API Keys under Core, Development](assets/api-keys.png)
 
-Then check the key, and start the recorder that writes the history. It will also start with Windows.
+Then check the key:
 
 ```powershell
 portmaster-mcp check
-portmaster-mcp autostart on
 ```
+
+## Turn the history on or off
+
+The history is **off** until you turn it on. Without it, the agent sees open connections and the last 10 minutes.
+
+```powershell
+portmaster-mcp history on       # write the history, now and whenever Windows starts
+portmaster-mcp history off      # stop writing
+portmaster-mcp history delete   # delete what was written
+```
+
+It is kept for 30 days in `%APPDATA%\portmaster-mcp\history.db`, only on this computer and without browsers.
+
+<details>
+<summary>Do not save the key in a file</summary>
+
+`portmaster-mcp key` saves the key in `%APPDATA%\portmaster-mcp\api-key`. It can live in a variable of your Windows user instead:
+
+```powershell
+portmaster-mcp key --no-file    # copies the line to the clipboard, saves nothing
+[Environment]::SetEnvironmentVariable('PORTMASTER_API_KEY', (Get-Clipboard), 'User')
+```
+
+Paste the same line into Portmaster, as above. That is all: the server and the history find the variable themselves, so the settings of your MCP client stay as they are. Set `PORTMASTER_API_KEY` there (`env`) only if one client should use a different key.
+
+Windows does not encrypt the variable, and your other programs can read it, as they can read the file. The key can only read from Portmaster, in both cases.
+
+</details>
 
 ## Add it to your client
 
@@ -110,17 +137,17 @@ Then ask: "What did python.exe connect to in the last hour?"
 - The server only reads. It sends GET requests to `127.0.0.1:817`, and `check` refuses a key that can also change Portmaster.
 - What a tool returns goes into the conversation, and so to the provider of your AI model.
 - Browsers are left out, because they show which sites you visit. An agent can ask for them with `include_browsers`; the history never contains them.
-- The key and the history stay in `%APPDATA%\portmaster-mcp\`.
+- The key and the history stay on this computer, and [you can do without both files](#turn-the-history-on-or-off).
 
 ## Limits
 
-- Connections made while the recorder or Portmaster is off are not recorded. The answers name those times.
+- With the history on, connections made while the recorder or Portmaster is off are not recorded. The answers name those times.
 - Connections inside the computer (127.0.0.1) are left out.
 - This is a log, not a protection: a program with administrator rights can stop Portmaster or the recorder.
 
 ## Remove
 
-Run `portmaster-mcp autostart off`, remove `portmaster` from your client (`claude mcp remove --scope user portmaster`), delete the key in Portmaster, log off so that the recorder stops, then run `uv tool uninstall portmaster-mcp` and delete `%APPDATA%\portmaster-mcp\`.
+Run `portmaster-mcp history off`, remove `portmaster` from your client (`claude mcp remove --scope user portmaster`), delete the key in Portmaster, then run `uv tool uninstall portmaster-mcp` and delete `%APPDATA%\portmaster-mcp\`.
 
 ## Development
 

@@ -7,15 +7,19 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import winreg
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 
 URL = "http://127.0.0.1:817/api/v1/"
 FOLDER = Path(os.environ.get("APPDATA", Path.home())) / "portmaster-mcp"
 KEY_FILE = FOLDER / "api-key"
+KEY_VARIABLE = "PORTMASTER_API_KEY"  # goes before the file
 API_KEYS = "Global Settings -> Core -> Development -> API Keys"  # where Portmaster keeps them
 PAGE = 100  # Portmaster never returns more in one answer
 BLOCKED = (3, 4)  # verdicts Block and Drop
+# Windows programs are started by their full path: a bare name is looked up in the current folder first, and that is the project the agent works in.
+SYSTEM = Path(os.environ.get("SystemRoot", "/Windows")) / "System32"
 THIS_COMPUTER = 1  # scope of an address such as 127.0.0.1
 SHARED_LOOKUPS = ("", "svchost.exe")  # who asks for names on behalf of all programs
 
@@ -75,11 +79,28 @@ def to_epoch(text: str | None) -> int | None:
     return int((moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).timestamp())
 
 
-def get(path: str, **params: str) -> object:
+def user_variable() -> str:
+    """The variable as Windows keeps it for the user: a program started before it was set, or by Codex, does not get it."""
     try:
-        key = KEY_FILE.read_text("utf-8").strip()
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as variables:
+            return str(winreg.QueryValueEx(variables, KEY_VARIABLE)[0])
+    except FileNotFoundError:
+        return ""
+
+
+def read_key() -> str:
+    """The variable may hold the whole line for Portmaster, <key>?read=user: it is what the clipboard has."""
+    key = (os.environ.get(KEY_VARIABLE) or user_variable()).strip().partition("?")[0]
+    if key:
+        return key
+    try:
+        return KEY_FILE.read_text("utf-8").strip()
     except FileNotFoundError:
         raise PortmasterError("There is no API key yet.", key_steps()) from None
+
+
+def get(path: str, **params: str) -> object:
+    key = read_key()
     query = "?" + urllib.parse.urlencode(params) if params else ""
     request = urllib.request.Request(URL + path + query, headers={"Authorization": f"Bearer {key}"})
     try:
